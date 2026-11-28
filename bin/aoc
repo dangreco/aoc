@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# aoc new <day>        scaffold <year>/dayNN from <year>/day00, with an empty input
+# aoc <day> [1|2]      build <year>/dayNN/sol.ml, check examples, run input
+# Year: $AOC_YEAR, default current year.
+set -euo pipefail
+shopt -s nullglob
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+year=${AOC_YEAR:-$(date +%Y)}
+# Only example runs get AOC_EXAMPLE; never inherit it from the caller.
+unset AOC_EXAMPLE
+
+usage() {
+  echo "usage: aoc new <day> | aoc <day> [1|2]" >&2
+  exit 2
+}
+
+die() {
+  echo "aoc: $*" >&2
+  exit 1
+}
+
+# "3" / "03" -> "03"
+pad() {
+  [[ $1 =~ ^[0-9]+$ ]] || usage
+  printf '%02d' "$((10#$1))"
+}
+
+trim() {
+  local s=$1
+  s=${s#"${s%%[![:space:]]*}"}
+  s=${s%"${s##*[![:space:]]}"}
+  printf '%s' "$s"
+}
+
+cmd_new() {
+  local nn dir template
+  nn=$(pad "$1")
+  dir=$root/$year/day$nn
+  template=$root/$year/day00
+  [[ -d $template ]] || die "no template at $year/day00"
+  [[ ! -e $dir ]] || die "$year/day$nn already exists"
+  cp -r "$template" "$dir"
+  : >"$dir/input"
+  echo "created $year/day$nn"
+}
+
+# Compile into _build so no artifacts land in the day dir; the line directive
+# makes compiler errors point at the real source file.
+build() {
+  local src=$1 out=$2 bdir
+  bdir=$(dirname "$out")
+  # Copy must postdate the source (catches edits during a compile) and the
+  # binary must postdate the copy (catches failed compiles).
+  [[ -x $out && $out -nt $bdir/sol.ml && $bdir/sol.ml -nt $src ]] && return
+  mkdir -p "$bdir"
+  {
+    printf '# 1 "%s"\n' "$src"
+    cat "$src"
+  } >"$bdir/sol.ml"
+  (cd "$bdir" && ocamlfind ocamlopt -g -package core,ppx_jane -linkpkg sol.ml -o sol)
+}
+
+# Prints results for one part; returns 1 if anything failed.
+run_part() {
+  local bin=$1 dir=$2 p=$3 failed=0 ex name want got
+  echo "part $p"
+  local examples=("$dir"/ex*.txt)
+  if ((${#examples[@]})); then
+    mapfile -t examples < <(printf '%s\n' "${examples[@]}" | sort -V)
+  fi
+  for ex in "${examples[@]}"; do
+    name=$(basename "$ex" .txt)
+    want=""
+    [[ -f $dir/$name.ans ]] && want=$(trim "$(sed -n "${p}p" "$dir/$name.ans")")
+    [[ -z $want || $want == - ]] && continue
+    if got=$(AOC_EXAMPLE=1 "$bin" "$p" <"$ex"); then
+      got=$(trim "$got")
+      if [[ $got == "$want" ]]; then
+        printf '  %-6s PASS  %s\n' "$name" "$got"
+      else
+        printf '  %-6s FAIL  expected %s, got %s\n' "$name" "$want" "$got"
+        failed=1
+      fi
+    else
+      printf '  %-6s FAIL  crashed (exit %d)\n' "$name" "$?"
+      failed=1
+    fi
+  done
+  if [[ -s $dir/input ]]; then
+    if got=$("$bin" "$p" <"$dir/input"); then
+      printf '  %-6s       %s\n' input "$(trim "$got")"
+    else
+      printf '  %-6s       crashed (exit %d)\n' input "$?"
+      failed=1
+    fi
+  else
+    printf '  %-6s       (no input)\n' input
+  fi
+  return "$failed"
+}
+
+cmd_run() {
+  local nn dir bin parts status=0 p
+  nn=$(pad "$1")
+  dir=$root/$year/day$nn
+  [[ -f $dir/sol.ml ]] || die "no $year/day$nn/sol.ml (try: aoc new $1)"
+  case ${2:-} in
+  "") parts=(1 2) ;;
+  1 | 2) parts=("$2") ;;
+  *) usage ;;
+  esac
+  bin=$root/_build/$year/$nn/sol
+  build "$dir/sol.ml" "$bin"
+  for p in "${parts[@]}"; do
+    run_part "$bin" "$dir" "$p" || status=1
+  done
+  return "$status"
+}
+
+case ${1:-} in
+"" | -h | --help) usage ;;
+new)
+  [[ $# -eq 2 ]] || usage
+  cmd_new "$2"
+  ;;
+*)
+  [[ $# -le 2 ]] || usage
+  cmd_run "$@"
+  ;;
+esac

@@ -1,2 +1,5 @@
 /.direnv
 /.zed
+/.pre-commit-config.yaml
+/_build
+/*/day*/input
