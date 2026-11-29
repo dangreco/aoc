@@ -1,8 +1,7 @@
 open! Core
 
-let is_example = Option.is_some (Sys.getenv "AOC_EXAMPLE")
-let part1 (_input : string) : string = failwith "unsolved"
-let part2 (_input : string) : string = failwith "unsolved"
+let part1 (_ : In_channel.t) : string = failwith "unsolved"
+let part2 (_ : In_channel.t) : string = failwith "unsolved"
 
 let () =
   let solve =
@@ -11,4 +10,4 @@ let () =
     | [| _; "2" |] -> part2
     | _ -> failwith "usage: sol <1|2> < input"
   in
-  print_endline (solve (In_channel.input_all In_channel.stdin))
+  print_endline (solve In_channel.stdin)
