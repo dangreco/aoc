@@ -73,9 +73,6 @@
               excludes = [ ];
             };
 
-            # Commits
-            commitizen.enable = true;
-
             # Nix
             nixfmt.enable = true;
             statix.enable = true;
