@@ -17,6 +17,7 @@ let distance chars =
   |> Int.to_string
 
 let read_chars ic = In_channel.input_line_exn ic |> String.to_list
+
 let part1 ic = read_chars ic |> distance
 
 let part2 ic =

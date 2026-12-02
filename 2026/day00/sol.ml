@@ -1,6 +1,7 @@
 open! Core
 
 let part1 (_ : In_channel.t) : string = failwith "unsolved"
+
 let part2 (_ : In_channel.t) : string = failwith "unsolved"
 
 let () =
